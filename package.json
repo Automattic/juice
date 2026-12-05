@@ -1,6 +1,6 @@
 {
   "name": "juice",
-  "version": "12.2.7",
+  "version": "12.2.8",
   "description": "Inlines css into html source",
   "type": "module",
   "bin": "bin/juice",
