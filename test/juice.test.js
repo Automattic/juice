@@ -844,6 +844,29 @@ it('flattens nested CSS rules before inlining', function() {
   expect(result).toContain('class="title" style="font-weight: bold;"');
 });
 
+describe('CSS nesting expansion', function() {
+  const list = (prefix, count) => Array.from({ length: count }, (_, i) => '.' + prefix + i).join(',');
+
+  it('skips CSS whose nesting expands quadratically (GHSA-3992-897f-ggm5)', function() {
+    const start = Date.now();
+    expect(juice(`<style>${list('a', 760)}{${list('b', 760)}{color:red}}</style><p class="a1 b1">x</p>`))
+      .toBe('<p class="a1 b1">x</p>');
+    expect(juice(`<style>${list('a', 760)}{${'.b{}color:red;'.repeat(760)}}</style><p>x</p>`))
+      .toBe('<p>x</p>');
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('throws in strict mode', function() {
+    expect(() => utils.parseCSS(`${list('a', 760)}{${list('b', 760)}{color:red}}`, { strict: true }))
+      .toThrow('CSS nesting expands to more than');
+  });
+
+  it('still flattens nested selector lists below the limit', function() {
+    expect(juice(`<style>${list('a', 20)}{${list('b', 20)}{color:red}}</style><div class="a1"><p class="b1">x</p></div>`))
+      .toBe('<div class="a1"><p class="b1" style="color: red;">x</p></div>');
+  });
+});
+
 it('resolves CSS variables in style attributes of elements no rule matches', function() {
   let result = juice(
     '<style>.brand { --accent: #ff0000; }</style><div class="brand"><a href="#" style="color: var(--accent)">Link</a></div>'
