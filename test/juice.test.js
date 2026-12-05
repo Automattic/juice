@@ -1181,6 +1181,38 @@ describe('code blocks inside style attributes', function() {
   });
 });
 
+describe('code blocks performance', function() {
+  it('handles many unterminated start markers in linear time (GHSA-7pph-rc7w-m95m)', function() {
+    const start = Date.now();
+    for (const marker of ['{{', '<%', '<#', '</#', '<@', '</@']) {
+      juice('<p>x</p>' + marker.repeat(50000));
+    }
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('restores many code blocks in linear time', function() {
+    const html = '<p>' + '{{a}}'.repeat(50000) + '</p>';
+    const start = Date.now();
+    expect(juice(html)).toBe(html);
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('only restores placeholders for code blocks it set aside', function() {
+    expect(juice('<p>JUICE_CODE_BLOCK_01_ {{a}} JUICE_CODE_BLOCK_1_</p>'))
+      .toBe('<p>JUICE_CODE_BLOCK_01_ {{a}} JUICE_CODE_BLOCK_1_</p>');
+  });
+
+  it('keeps treating start and end markers as regular expressions', function() {
+    juice.codeBlocks.BRACKETS = { start: '\\[\\[', end: '\\]\\]' };
+    try {
+      expect(juice('<style>p{color:red}</style><p>[[ a<b ]]</p>'))
+        .toBe('<p style="color: red;">[[ a<b ]]</p>');
+    } finally {
+      delete juice.codeBlocks.BRACKETS;
+    }
+  });
+});
+
 describe('CSS counters with inlinePseudoElements', function() {
   const labels = (html) => [...html.matchAll(/<span[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
   const run = (css, html) => labels(juice(`<style>${css}</style>${html}`, { inlinePseudoElements: true }));
