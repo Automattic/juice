@@ -62,7 +62,7 @@
   "devDependencies": {
     "@types/node": "^26.1.0",
     "@vitest/coverage-v8": "^5.0.0",
-    "cross-spawn": "^7.0.3",
+    "cross-spawn": "^8.0.0",
     "shiki": "^4.4.3",
     "typescript": "^5.5.4",
     "vite": "^8.2.2",
