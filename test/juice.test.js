@@ -1251,6 +1251,50 @@ describe('code blocks performance', function() {
   });
 });
 
+describe('code blocks keep the context they were written in', function() {
+  it('does not restore placeholders that are in the input', function() {
+    expect(juice('<p>{{ " onerror="alert(1)" }}</p><img alt="JUICE_CODE_BLOCK_0_" src="x">'))
+      .toBe('<p>{{ " onerror="alert(1)" }}</p><img alt="JUICE_CODE_BLOCK_0_" src="x">');
+    expect(juice('<p title="{{<img src=x onerror=alert(1)>}}">JUICE_CODE_BLOCK_0_</p>'))
+      .toBe('<p title="{{<img src=x onerror=alert(1)>}}">JUICE_CODE_BLOCK_0_</p>');
+  });
+
+  it('single-quotes attributes whose code blocks have double quotes', function() {
+    expect(juice('<a href="{{url "home"}}">x</a>')).toBe('<a href=\'{{url "home"}}\'>x</a>');
+    expect(juice('<p title=\'{{ "><img src=x onerror=alert(1)>" }}\'>x</p>'))
+      .toBe('<p title=\'{{ "><img src=x onerror=alert(1)>" }}\'>x</p>');
+    expect(juice('<p title="it\'s {{t "x"}}">x</p>')).toBe('<p title=\'it&#39;s {{t "x"}}\'>x</p>');
+  });
+
+  it('single-quotes style attributes that get code blocks with double quotes from a style element', function() {
+    expect(juice('<style>p { color: {{ " onmouseover="alert(1)" }} }</style><p>x</p>'))
+      .toBe('<p style=\'color: {{ " onmouseover="alert(1)" }};\'>x</p>');
+  });
+
+  it('escapes double quotes of code blocks that have both kinds of quote in attributes', function() {
+    expect(juice('<p title="{{t "it\'s" }}">x</p>')).toBe('<p title="{{t &quot;it\'s&quot; }}">x</p>');
+  });
+
+  it('escapes markup in code blocks copied into text from elsewhere', function() {
+    const html = '<style>p::before { content: attr(title) }</style><p title="{{<img src=x onerror=alert(1)>}}">x</p>';
+    expect(juice(html, { inlinePseudoElements: true }))
+      .toBe('<p title="{{<img src=x onerror=alert(1)>}}"><span>{{&lt;img src=x onerror=alert(1)&gt;}}</span>x</p>');
+  });
+
+  it('treats code blocks nested in other code blocks as part of them', function() {
+    expect(juice('<p>{{ <% a %> }}</p>')).toBe('<p>{{ <% a %> }}</p>');
+    const html = '<style>p::before { content: attr(title) }</style><p title="{{ <% <img src=x onerror=alert(1)> %> }}">x</p>';
+    expect(juice(html, { inlinePseudoElements: true }))
+      .toBe('<p title="{{ <% <img src=x onerror=alert(1)> %> }}"><span>{{ &lt;% &lt;img src=x onerror=alert(1)&gt; %&gt; }}</span>x</p>');
+  });
+
+  it('keeps code blocks as they are in the context they were written in', function() {
+    const result = juice('<style>@media (max-width: 600px) { p { color: {{c}} } }</style><p>{{#if a}}<b>x</b>{{/if}}</p>');
+    expect(result).toContain('color: {{c}};');
+    expect(result).toContain('<p>{{#if a}}<b>x</b>{{/if}}</p>');
+  });
+});
+
 describe('CSS counters with inlinePseudoElements', function() {
   const labels = (html) => [...html.matchAll(/<span[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
   const run = (css, html) => labels(juice(`<style>${css}</style>${html}`, { inlinePseudoElements: true }));
