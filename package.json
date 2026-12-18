@@ -57,7 +57,7 @@
     "postcss-nesting": "^14.0.0",
     "postcss-safe-parser": "^7.0.1",
     "postcss-selector-parser": "^7.1.0",
-    "web-resource-inliner": "^8.0.0"
+    "web-resource-inliner": "^9.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.1.0",
