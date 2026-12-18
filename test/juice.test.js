@@ -1295,6 +1295,42 @@ describe('code blocks keep the context they were written in', function() {
   });
 });
 
+describe('pseudo-element content and style element performance', function() {
+  it('parses unterminated functions in content in linear time', function() {
+    const spaces = ' '.repeat(50000);
+    const start = Date.now();
+    for (const fn of ['url', 'var', 'counter', 'attr']) {
+      const css = `p::before { content: ${fn}(${spaces}x }`;
+      expect(juice.inlineContent('<p>t</p>', css, { inlinePseudoElements: true })).toContain('<p>');
+    }
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('still parses functions in content', function() {
+    const render = (content) => juice.inlineContent(
+      '<p title="T">t</p>',
+      `p { --v: "V"; counter-reset: n 3; } p::before { content: ${content}; }`,
+      { inlinePseudoElements: true }
+    );
+    expect(render('url( "a.png" )')).toContain('<img src="a.png">');
+    expect(render('var( --v )')).toContain('<span>V</span>');
+    expect(render('counter( n , upper-roman )')).toContain('<span>III</span>');
+    expect(render('attr( title )')).toContain('<span>T</span>');
+  });
+
+  it('sets aside style elements in linear time in xmlMode', function() {
+    const start = Date.now();
+    juice('<p>x</p>' + '<style'.repeat(100000), { xmlMode: true });
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('checks the text around CDATA sections in linear time', function() {
+    const start = Date.now();
+    juice('<style>' + ' '.repeat(400000) + 'x<![CDATA[p{color:red}]]></style><p>x</p>', { xmlMode: true });
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+});
+
 describe('CSS counters with inlinePseudoElements', function() {
   const labels = (html) => [...html.matchAll(/<span[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
   const run = (css, html) => labels(juice(`<style>${css}</style>${html}`, { inlinePseudoElements: true }));
