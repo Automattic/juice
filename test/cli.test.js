@@ -1,6 +1,6 @@
 import fs from 'fs';
 import { Readable } from 'stream';
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 import cli from '../lib/cli.js';
 import juice from '../index.js';
 
