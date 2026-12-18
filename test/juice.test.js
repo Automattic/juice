@@ -777,6 +777,21 @@ it('inlinePseudoElements supports upper-roman counter style', function() {
   expect(result).toContain('V');
 });
 
+it('inlinePseudoElements falls back to decimal for roman counters outside 1-3999', function() {
+  const html = '<div>x</div>';
+  const render = (value, style) => juice.inlineContent(
+    html,
+    `div { counter-reset: n ${value}; } div::before { content: counter(n, ${style}); }`,
+    { inlinePseudoElements: true }
+  );
+
+  expect(render(3999, 'upper-roman')).toContain('<span>MMMCMXCIX</span>x</div>');
+  expect(render(4000, 'upper-roman')).toContain('<span>4000</span>x</div>');
+  expect(render(0, 'lower-roman')).toContain('<span>0</span>x</div>');
+  expect(render(-3, 'upper-roman')).toContain('<span>-3</span>x</div>');
+  expect(render(500000000000, 'upper-roman')).toContain('<span>500000000000</span>x</div>');
+});
+
 it('inlinePseudoElements supports lower-latin counter style', function() {
   const html = '<div>x</div>';
   const css = 'div { counter-reset: n 2; } div::before { content: counter(n, lower-latin); }';
