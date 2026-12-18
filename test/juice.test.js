@@ -1331,6 +1331,50 @@ describe('pseudo-element content and style element performance', function() {
   });
 });
 
+describe('rule matching cost', function() {
+  const rules = (n, rule) => '<style>' + Array.from({ length: n }, (_, i) => rule(i)).join('') + '</style>';
+
+  it('queries documents with many top-level elements in linear time', function() {
+    const start = Date.now();
+    expect(juice('<style>p{color:red}</style>' + '<p>x</p>'.repeat(50000))).toContain('<p style="color: red;">x</p>');
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('appends duplicate properties in linear time', function() {
+    const html = rules(400, (i) => `p.c${i % 2}, p { margin: ${i}px; }`) + '<p data-juice-duplicates>x</p>'.repeat(400);
+    const start = Date.now();
+    expect(juice(html)).toContain('margin: 0px; margin: 1px; margin: 2px;');
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('throws when rules match elements too many times', function() {
+    expect(() => juice(rules(1100, () => 'p{margin:0}') + '<p>x</p>'.repeat(1000)))
+      .toThrow('CSS rules match elements more than 1000000 times');
+  });
+
+  it('throws before matching when rules would be tested against elements too many times', function() {
+    const start = Date.now();
+    expect(() => juice(rules(7000, (i) => `.c${i}{margin:0}`) + '<p>x</p>'.repeat(7000)))
+      .toThrow('CSS rules would be tested against elements more than 40000000 times');
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('counts :nth-* and sibling :has() rules as testing every sibling', function() {
+    const siblings = '<div>' + '<p>x</p>'.repeat(40000) + '</div>';
+    for (const selector of ['p:nth-child(odd)', 'p:not(:nth-of-type(2))', 'p:has(+ p)']) {
+      const start = Date.now();
+      expect(() => juice(`<style>${selector}{color:red}</style>` + siblings)).toThrow(/more than 40000000 times/);
+      expect(Date.now() - start).toBeLessThan(1000);
+    }
+  });
+
+  it('still inlines :has() and :nth-child() rules in large documents', function() {
+    const css = rules(1500, (i) => `.r${i}{color:red}`) + '<style>td:has(> img){padding:0}tr:nth-child(odd) td{color:blue}</style>';
+    const result = juice(css + '<table>' + '<tr><td><img src="x"><p>hi</p></td></tr>'.repeat(1000) + '</table>');
+    expect(result).toContain('<tr><td style="padding: 0; color: blue;"><img src="x"><p>hi</p></td></tr><tr><td style="padding: 0;">');
+  });
+});
+
 describe('CSS counters with inlinePseudoElements', function() {
   const labels = (html) => [...html.matchAll(/<span[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
   const run = (css, html) => labels(juice(`<style>${css}</style>${html}`, { inlinePseudoElements: true }));
