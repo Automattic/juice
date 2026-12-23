@@ -4,13 +4,13 @@
 
 import fs from 'fs';
 import path from 'path';
-import inline from 'web-resource-inliner';
 import * as utils from './lib/utils.js';
 import juiceClient from './client.js';
 import cheerio from './lib/cheerio.js';
 import packageJson from './package.json' with { type: 'json' };
 
 const juice = juiceClient;
+let inlinePromise;
 
 juice.version = packageJson.version;
 
@@ -45,9 +45,19 @@ function juiceFile(filePath, options, callback) {
   });
 }
 
+function loadInline() {
+  if (!inlinePromise) {
+    inlinePromise = import('web-resource-inliner').then((module) => module.default);
+  }
+  return inlinePromise;
+}
+
 function inlineExternal(html, inlineOptions, callback) {
   const options = Object.assign({ fileContent: html }, inlineOptions);
-  inline.html(options, callback);
+  loadInline().then(
+    (inline) => inline.html(options, callback),
+    (err) => callback(err)
+  );
 }
 
 function juiceResources(html, options, callback) {
