@@ -744,6 +744,23 @@ it('inlinePseudoElements escapes markup in content strings', function() {
   expect(result).toBe('<b>x<span>&lt;svg onload=alert(1)&gt;</span></b>');
 });
 
+it('inlinePseudoElements reads escapes and quotes in content strings', function() {
+  const pseudoText = (content) => juice.inlineContent('<b>x</b>', 'b::before { content: ' + content + '; }', { inlinePseudoElements: true });
+  expect(pseudoText('"\\2022"')).toBe('<b><span>\u2022</span>x</b>');
+  expect(pseudoText('"\\201C a\\""')).toBe('<b><span>\u201Ca"</span>x</b>');
+  expect(pseudoText('"it\'s" \'\\1F600\'')).toBe('<b><span>it\'s\u{1F600}</span>x</b>');
+  expect(pseudoText('"counter(a)"')).toBe('<b><span>counter(a)</span>x</b>');
+});
+
+it('inlinePseudoElements resolves variables with fallbacks in content', function() {
+  const pseudoText = (content) => juice.inlineContent('<b>x</b>', 'b { --a: "A"; --b: var(--a) "B"; } b::before { content: ' + content + '; }', { inlinePseudoElements: true });
+  expect(pseudoText('var(--a, "c")')).toBe('<b><span>A</span>x</b>');
+  expect(pseudoText('var(--missing, "c")')).toBe('<b><span>c</span>x</b>');
+  expect(pseudoText('var(--missing, var(--a))')).toBe('<b><span>A</span>x</b>');
+  expect(pseudoText('var(--b)')).toBe('<b><span>AB</span>x</b>');
+  expect(pseudoText('var(--missing)')).toBe('<b><span></span>x</b>');
+});
+
 it('inlinePseudoElements escapes markup in attr() values', function() {
   const html = '<b title="<img src=x onerror=alert(1)>">x</b>';
   const css = 'b::after { content: attr(title); }';
