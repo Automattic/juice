@@ -1323,6 +1323,13 @@ describe('pseudo-element content and style element performance', function() {
     expect(Date.now() - start).toBeLessThan(1000);
   });
 
+  it('reads escaped quotes outside of strings in content in linear time', function() {
+    const css = `p::before { content: ${'\\"'.repeat(100000)}; }`;
+    const start = Date.now();
+    expect(juice.inlineContent('<p>t</p>', css, { inlinePseudoElements: true })).toContain('<p>');
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
   it('still parses functions in content', function() {
     const render = (content) => juice.inlineContent(
       '<p title="T">t</p>',
