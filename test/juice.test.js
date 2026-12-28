@@ -1642,3 +1642,10 @@ describe('selectors with several descendant combinators', function() {
     expect(matched(selector)).toBe(expected);
   });
 });
+
+it('inlinePseudoElements creates no element for content:none or content:normal', function() {
+  const html = '<blockquote>x</blockquote>';
+  const css = 'blockquote::before { content: ""; content: none; } blockquote::after { content: normal; }';
+
+  expect(juice.inlineContent(html, css, { inlinePseudoElements: true })).toBe(html);
+});
