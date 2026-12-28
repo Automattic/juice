@@ -1433,3 +1433,91 @@ describe('CSS counters with inlinePseudoElements', function() {
     expect(run(css, '<p class="one">a</p><p class="one">b</p>')).toStrictEqual(['1', '2']);
   });
 });
+
+it('writes processing instructions and declarations back as they were', function() {
+  const html = '<?xml version="1.0" encoding="UTF-8"?><?php echo "x"; ?><![if !mso]><p>x</p><![endif]>';
+  expect(juice(html)).toBe(html);
+});
+
+it('writes processing instructions and short comments back as they were in xmlMode', function() {
+  expect(juice('<?xml version="1.0"?><?php if ($a > 1): ?><a><b></b></a>', { xmlMode: true }))
+    .toBe('<?xml version="1.0"?><?php if ($a > 1): ?><a><b/></a>');
+  expect(juice('<?xml:namespace prefix = o /><o:p></o:p>', { xmlMode: true })).toBe('<?xml:namespace prefix = o /><o:p/>');
+  expect(juice('<a><!-->b</a>', { xmlMode: true })).toBe('<a><!---->b</a>');
+});
+
+it(':empty does not match an element that only has whitespace', function() {
+  expect(juice('<style>td:empty { display: none; }</style><table><tr><td> </td><td><!-- --></td></tr></table>'))
+    .toBe('<table><tr><td> </td><td style="display: none;"><!-- --></td></tr></table>');
+});
+
+it('skips an insertPreservedExtraCss selector when the document has no elements', function() {
+  const options = { extraCss: '@media print { p { color: red; } }', insertPreservedExtraCss: 'p:unknown' };
+  expect(juice('text', options)).toBe('text');
+  expect(() => juice('<p>x</p>', options)).toThrow(/Unknown pseudo-class/);
+});
+
+describe('jQuery positional pseudo-classes', function() {
+  const html = '<h1>t</h1><ul><li>a</li><li class="x">b</li><li>c</li><li>d</li></ul>'
+    + '<table><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>';
+
+  // The text of each element the selector matches
+  const matched = (selector) => Array.from(
+    juice.inlineContent(html, `${selector} { color: red; }`).matchAll(/ style="color: red;">([^<]*)/g),
+    (match) => match[1]
+  ).join(' ');
+
+  it.each([
+    ['li:first', 'a'],
+    ['li:last', 'd'],
+    ['li:eq(1)', 'b'],
+    ['li:eq(-1)', 'd'],
+    ['li:eq(9)', ''],
+    ['li:eq(x)', ''],
+    ['li:nth(2)', 'c'],
+    ['li:gt(1)', 'c d'],
+    ['li:gt(x)', ''],
+    ['li:lt(2)', 'a b'],
+    ['li:lt(-1)', 'a b c d'],
+    ['li:lt(x)', ''],
+    ['li:even', 'a c'],
+    ['li:odd', 'b d'],
+    ['li:even:last', 'c'],
+    ['li:not(:first)', 'b c d'],
+    ['li:not(:eq(1), .x)', 'a c d'],
+    ['li:not(:first, :last)', 'b c'],
+    ['li:first.x', ''],
+    ['li.x:first', 'b'],
+    [':first', 't'],
+    ['p:first', ''],
+  ])('%s filters the elements that match the selector before it', function(selector, expected) {
+    expect(matched(selector)).toBe(expected);
+  });
+
+  it.each([
+    ['ul li:first', 'a'],
+    ['ul > li:last', 'd'],
+    ['tr:first td', '1 2'],
+    ['tr:last > td:first', '3'],
+    ['tr:first td:last', '2'],
+    ['tr:odd td:even', '3'],
+    ['tr:first > td + td', '2'],
+    ['li:first + li', 'b c d'],
+    ['li:eq(1) ~ li:last', 'd'],
+    ['ul li:lt(3):not(.x)', 'a c'],
+    ['ul li:first > b', ''],
+  ])('%s works with combinators', function(selector, expected) {
+    expect(matched(selector)).toBe(expected);
+  });
+
+  it.each([
+    ['h1, li:first', 't a'],
+    ['li:first, h1', 't a'],
+    ['li:first, li:last', 'a d'],
+    ['h1, li:first, li:last', 't a d'],
+    ['td:last, td:first, td', '1 2 3 4'],
+    ['p, p:first', ''],
+  ])('%s works in a selector list', function(selector, expected) {
+    expect(matched(selector)).toBe(expected);
+  });
+});

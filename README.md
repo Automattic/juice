@@ -122,7 +122,7 @@ Fetches remote resources.
 This takes a `cheerio` instance and performs inlining in-place. Returns the same `cheerio` instance. 
 Does not fetch remote resources.
 
- * `$` - a `cheerio` instance, be sure to use the same `cheerio` version that Juice uses
+ * `$` - a `cheerio` instance. Juice no longer depends on `cheerio`, so install it in your own project
  * `options` - (object) optional, see Options above
 
 #### juice.inlineContent(html, css [, options])
@@ -139,7 +139,7 @@ It does not look at `<style>` or `<link rel="stylesheet">` elements at all.
 
 Given a `cheerio` instance and CSS, this modifies the `cheerio` instance so that the provided CSS is inlined. It does not look at `<style>` or `<link rel="stylesheet">` elements at all.
 
- * `$` - a `cheerio` instance, be sure to use the same `cheerio` version that juice uses
+ * `$` - a `cheerio` instance. Juice no longer depends on `cheerio`, so install it in your own project
  * `css` - CSS string
  * `options` - (object) optional, see Options above
 

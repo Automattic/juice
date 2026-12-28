@@ -46,7 +46,7 @@ const allWebResourceOptions = {
 
 const someMoreHtml = '<h1>test</h1>';
 const cheerio$ = cheerio.load(someMoreHtml);
-const htmlparser2dom = htmlparser2.parseDOM(someMoreHtml);
+const htmlparser2dom = htmlparser2.parseDocument(someMoreHtml).children;
 const cheerioHtmlparser2$ = cheerio.load(htmlparser2dom);
 
 const x: string = juice(someHtml, {});
