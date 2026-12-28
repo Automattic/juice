@@ -1035,6 +1035,47 @@ describe('non-string html input', function() {
   });
 });
 
+describe('ignored pseudos in a selector list', function() {
+  const html = (css) => `<style>${css}</style><a class="btn" href="#">x</a>`;
+  const inlined = '<a class="btn" href="#" style="color: red;">x</a>';
+
+  it.each([
+    ['a, a:hover { color: red; }', 'a:hover'],
+    ['a:hover, a { color: red; }', 'a:hover'],
+    ['.btn, a, .btn:focus { color: red; }', '.btn:focus'],
+    ['a, a::first-letter { color: red; }', 'a::first-letter'],
+    ['a:hover, a, a:focus { color: red; }', 'a:hover, a:focus'],
+  ])('keeps %s in a <style> tag wherever the pseudo is in the list', function(css, selector) {
+    expect(juice(html(css))).toBe(`<style>\n${selector} {\n  color: red;\n}\n</style>${inlined}`);
+  });
+
+  it('drops the rule when preservePseudos is false', function() {
+    expect(juice(html('a, a:hover { color: red; }'), { preservePseudos: false })).toBe(inlined);
+  });
+
+  it('still removes a selector list without an ignored pseudo', function() {
+    expect(juice(html('a, .btn { color: red; } .btn:hover { color: blue; }')))
+      .toBe(`<style>\n.btn:hover {\n  color: blue;\n}\n</style>${inlined}`);
+  });
+
+  it('adds !important to the kept rule with addImportantToPseudoClasses', function() {
+    expect(juice(html('a, a:hover { color: red; }'), { addImportantToPseudoClasses: true }))
+      .toBe(`<style>\na:hover {\n  color: red !important;\n}\n</style>${inlined}`);
+  });
+
+  it('does not apply important pseudo styles to plain selectors', function() {
+    const css = 'a, a:hover { color: #06c; } .btn { color: #fff; background: #06c; }';
+    expect(juice(html(css), { addImportantToPseudoClasses: true }))
+      .toBe('<style>\na:hover {\n  color: #06c !important;\n}\n</style>' +
+        '<a class="btn" href="#" style="color: #fff; background: #06c;">x</a>');
+  });
+
+  it('keeps the entire selector list when a preserved selector matches', function() {
+    expect(juice(html('a, a:hover { color: red; }'), { preservedSelectors: ['a'] }))
+      .toBe(`<style>\na, a:hover {\n  color: red;\n}\n</style>${inlined}`);
+  });
+});
+
 describe('pseudo-elements that cannot be inlined', function() {
   const html = (css) => `<style>${css}</style><h3>abc</h3>`;
 
