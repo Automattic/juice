@@ -224,6 +224,17 @@ it('can handle style attributes with html entities', function () {
   ).toBe("<div style=\"color: red; font-family: 'Open Sans', sans-serif;\"></div>");
 });
 
+it('keeps double quotes around strings that contain a single quote', function() {
+  expect(juice.inlineContent('<p>x</p>', 'p { font-family: "O\'Reilly Sans", "Open Sans"; }'))
+    .toBe('<p style="font-family: &quot;O\'Reilly Sans&quot;, \'Open Sans\';">x</p>');
+
+  expect(juice.inlineContent('<p>x</p>', 'p { background: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\'/%3E"); }'))
+    .toBe('<p style="background: url(&quot;data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\'/%3E&quot;);">x</p>');
+
+  expect(juice.inlineContent('<p>x</p>', 'p { quotes: \'"\' "\\""; }'))
+    .toBe('<p style="quotes: \'&quot;\' \'\\&quot;\';">x</p>');
+});
+
 it('inlineDuplicateProperties', function() {
   // Same selector with duplicate properties
   expect(
