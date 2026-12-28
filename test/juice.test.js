@@ -1642,3 +1642,12 @@ describe('selectors with several descendant combinators', function() {
     expect(matched(selector)).toBe(expected);
   });
 });
+
+it('does not create width and height attributes from CSS functions', function() {
+  const css = 'table { width: calc(100% - 10px); height: max(50px, 10%); } td { width: min(600px, 100%); height: 20px; }';
+
+  expect(juice.inlineContent('<table><tr><td></td></tr></table>', css)).toBe(
+    '<table style="width: calc(100% - 10px); height: max(50px, 10%);">' +
+    '<tr><td style="width: min(600px, 100%); height: 20px;" height="20"></td></tr></table>'
+  );
+});
