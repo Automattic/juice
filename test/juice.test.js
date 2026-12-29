@@ -75,8 +75,25 @@ it('selector specificity calculator', function() {
   expect(spec('div:not(.a):not(.b)')).toEqual([0, 0, 2, 1]);
 
   expect(spec('div.a')).toEqual([0, 0, 1, 1]);
-  expect(spec('.a:first-child')).toEqual([0, 0, 1, 1]);
+  expect(spec('.a:first-child')).toEqual([0, 0, 2, 0]);
+  expect(spec('tr:nth-child(odd)')).toEqual([0, 0, 1, 1]);
+  expect(spec('tr:nth-child(2n + 1)')).toEqual([0, 0, 1, 1]);
+  expect(spec('td:nth-child(1 of .c)')).toEqual([0, 0, 2, 1]);
+  expect(spec('td:nth-child(2n+1 of .a, #b)')).toEqual([0, 1, 1, 1]);
+  expect(spec('li:nth-last-child(odd of :not(.x))')).toEqual([0, 0, 2, 1]);
+  expect(spec('td:not(:last-child)')).toEqual([0, 0, 1, 1]);
+  expect(spec('p::before')).toEqual([0, 0, 0, 2]);
+  expect(spec('p:before')).toEqual([0, 0, 0, 2]);
+  expect(spec('p:first-line')).toEqual([0, 0, 0, 2]);
   expect(spec('div:not(.c)')).toEqual([0, 0, 1, 1]);
+});
+
+it('a rule with a pseudo-class wins over an earlier or later one with as many classes', function() {
+  const inline = (css) => juice.inlineContent('<table><tr class="row"><td class="c">x</td></tr></table>', css);
+
+  expect(inline('tr:nth-child(odd) { color: red; } .row { color: blue; }')).toContain('<tr class="row" style="color: red;">');
+  expect(inline('td.c { color: blue; } td:first-child { color: red; }')).toContain('<td class="c" style="color: red;">');
+  expect(inline('td:nth-child(1 of .c) { color: red; } td.c { color: blue; }')).toContain('<td class="c" style="color: red;">');
 });
 
 it('selector specificity for :is/:where/:has/:not', function() {
