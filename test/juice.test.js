@@ -1365,6 +1365,14 @@ describe('code blocks performance', function() {
     expect(Date.now() - start).toBeLessThan(1000);
   });
 
+  it('handles many start markers that do not start a code block in linear time', function() {
+    const start = Date.now();
+    juice('<b title="{{"></b>'.repeat(5000) + '}}');
+    juice('<b title="<%"></b>'.repeat(5000) + '%>');
+    juice('{{ a<b '.repeat(5000) + '}}');
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
   it('restores many code blocks in linear time', function() {
     const html = '<p>' + '{{a}}'.repeat(50000) + '</p>';
     const start = Date.now();
@@ -1429,6 +1437,127 @@ describe('code blocks keep the context they were written in', function() {
     const result = juice('<style>@media (max-width: 600px) { p { color: {{c}} } }</style><p>{{#if a}}<b>x</b>{{/if}}</p>');
     expect(result).toContain('color: {{c}};');
     expect(result).toContain('<p>{{#if a}}<b>x</b>{{/if}}</p>');
+  });
+});
+
+describe('code blocks end in the markup they start in', function() {
+  it('leaves a start marker in an attribute value alone when its end marker is after the tag', function() {
+    for (const html of [
+      '<img alt="{{" src="a"> }} hello <a title=" onfocus=alert(1) ">x</a>',
+      '<img alt="{{" src="a"> "}} <a title=" onfocus=alert(1) ">x</a>',
+      '<img alt="{{" src="a"> <a title="}} onfocus=alert(1) ">x</a>',
+      '<img alt="<#" src="a"> <img alt="a=b onload=x() c" src="a">',
+      '<img alt="{{t "x"}} {{" src="a"> }} hello <a title=" onfocus=alert(1) ">x</a>',
+      '<img alt="<#" src="{{t "a"}}"> hello <a title=" onfocus=alert(1) ">x</a>'
+    ]) {
+      expect(juice(html).replaceAll('\'', '"')).toBe(html);
+    }
+    expect(juice('<img alt=\'{{\' src=\'a\'> }} hello <a title=\' onfocus=alert(1) \'>x</a>'))
+      .toBe('<img alt="{{" src="a"> }} hello <a title=" onfocus=alert(1) ">x</a>');
+    const xml = '<img alt="{{" src="a"/> }} hello <a title=" onfocus=alert(1) ">x</a>';
+    expect(juice(xml, { xmlMode: true })).toBe(xml);
+  });
+
+  it('leaves it alone when its end marker is elsewhere in the tag', function() {
+    expect(juice('<img alt="{{" class=\'}} onload=alert(1) \' title=" onload=alert(1) ">'))
+      .toBe('<img alt="{{" class="}} onload=alert(1) " title=" onload=alert(1) ">');
+    expect(juice('<td alt="<%" width=100%> hello <a title=" onfocus=alert(1) ">x</a></td>'))
+      .toBe('<td alt="<%" width="100%"> hello <a title=" onfocus=alert(1) ">x</a></td>');
+    const html = '<img alt="{{" {{attrs}} title=" onload=alert(1) ">';
+    expect(juice(html)).toBe(html);
+  });
+
+  it('leaves a start marker in text alone when its end marker is in other markup', function() {
+    for (const html of [
+      '<b>{{</b> <a title="}} <p a onfocus=alert(1)>">x</a>',
+      '<p>{{ hello</p> <img {{attrs}} alt="<img src=x onerror=alert(1)>">',
+      '<title>{{</title><p title="}} onfocus=alert(1) ">x</p>',
+      '<title>{{</title><script>var s = "}} </title><x a=-alert(1)->";</script>',
+      '<!-- {{ --><p title="}} onfocus=alert(1) ">x</p>'
+    ]) {
+      expect(juice(html)).toBe(html);
+    }
+    expect(juice('<p>{{</p><a title="<#if c == "d">e</#if> }} <img src=x onerror=alert(1)>">x</a>'))
+      .toBe('<p>{{</p><a title=\'<#if c == "d">e</#if> }} <img src=x onerror=alert(1)>\'>x</a>');
+    expect(juice('<p>{{</p><div data-x={a:{b:1}} title="<img src=x onerror=alert(1)>">y</div>'))
+      .toBe('<p>{{</p><div data-x="{a:{b:1}}" title="<img src=x onerror=alert(1)>">y</div>');
+  });
+
+  it('leaves it alone when a tag of a raw text element is in between', function() {
+    const html = '<p>{{</p><noscript>}}</noscript><input value="</noscript><img src=x onerror=alert(1)>">';
+    expect(juice(html)).toBe(html);
+    const xml = '<p>{{</p><title>}}</title><input value="</title><img src=x onerror=alert(1)>"/>';
+    expect(juice(xml, { xmlMode: true })).toBe(xml);
+  });
+
+  it('leaves it alone when a tag of svg or math is in between', function() {
+    for (const html of [
+      '<p>{{</p><svg><text>}}</text></svg><script type="application/ld+json">{"a":"<img src=x onerror=alert(1)>"}</script>',
+      '<p>{{</p><math>}}</math><script type="application/ld+json">{"a":"<img src=x onerror=alert(1)>"}</script>',
+      '<svg><text>{{</text></svg><p>}}</p><textarea></textarea><p title="</textarea><img src=x onerror=alert(1)>">x</p>'
+    ]) {
+      expect(juice(html)).toBe(html);
+    }
+  });
+
+  it('leaves it alone when a stray quote is in its tag and it ends after the tag or in another value', function() {
+    expect(juice('<img alt="{{" width="10"" src="a"> }} hello <a title=" onfocus=alert(1) ">x</a>'))
+      .toBe('<img alt="{{" width="10" " src="a"> }} hello <a title=" onfocus=alert(1) ">x</a>');
+    expect(juice('<img alt="{{" width="10"" class=\'}} a\' title=" onfocus=alert(1) ">'))
+      .toBe('<img alt="{{" width="10" " class="}} a" title=" onfocus=alert(1) ">');
+  });
+
+  it('leaves a start marker in a value without quotes alone when its end marker is after the tag or in a quoted value', function() {
+    expect(juice('<img alt={{ src=a> hello <a title="}} onfocus=alert(1) ">x</a>'))
+      .toBe('<img alt="{{" src="a"> hello <a title="}} onfocus=alert(1) ">x</a>');
+    expect(juice('<img alt={{ title="}} onfocus=alert(1) ">'))
+      .toBe('<img alt="{{" title="}} onfocus=alert(1) ">');
+  });
+
+  it('leaves a start marker in the text of a script alone in XML mode when its end marker is in other markup', function() {
+    const xml = '<script>var s = "<%";</script><p title="%> <img src=x onerror=alert(1)>">x</p>';
+    expect(juice(xml, { xmlMode: true })).not.toContain('onerror="');
+  });
+
+  it('keeps code blocks that have the quotes of their attribute', function() {
+    expect(juice('<a title="{{t "a" b="c d"}} {{t "e"}}" class="{{f}}">x</a>'))
+      .toBe('<a title=\'{{t "a" b="c d"}} {{t "e"}}\' class="{{f}}">x</a>');
+    expect(juice('<a title="<%= t("a") %>" href="<@url path="b"/>" class="<#if c == "d">e</#if>">x</a>'))
+      .toBe('<a title=\'<%= t("a") %>\' href=\'<@url path="b"/>\' class=\'<#if c == "d">e</#if>\'>x</a>');
+    expect(juice('<a href="{{ a ? "x=" : y }}">x</a>')).toBe('<a href=\'{{ a ? "x=" : y }}\'>x</a>');
+    expect(juice('<a class="<%= a ? "x" : b > c ? "y" : "z" %>">x</a>'))
+      .toBe('<a class=\'<%= a ? "x" : b > c ? "y" : "z" %>\'>x</a>');
+  });
+
+  it('keeps code blocks that have or span markup', function() {
+    for (const html of [
+      '{{#if a<b && c=="d"}}<p title="{{e}}">x</p>{{/if}}',
+      '<% if (a<b) { %><p>x</p><% } else if (c > d) { %><p>y</p><% } %>',
+      '<p>{{#each xs}}<b class="{{c}}">{{this}}</b>{{/each}}</p>',
+      '<p>{{ "<b>" }} <%= a ? "<i>" : "" %></p>',
+      '<div <% if (a > b) { %>class="c" <% } %> {{#if d}}hidden{{/if}}>x</div>',
+      '<{{tag}} class="{{cls}}">x</{{tag}}>',
+      '<!-- {{ a }} <% b %> --><title>{{ t }}</title><textarea>{{ u }} <% v %></textarea>'
+    ]) {
+      expect(juice(html)).toBe(html);
+    }
+  });
+
+  it('keeps code blocks in text that have a `<` in their marker, whatever is inside', function() {
+    for (const html of [
+      '<head><%- css ? "<style>" + css + "</style>" : "" %></head><p>x</p>',
+      '<p><%- icon ? "<svg><use href=\\"#i\\"/></svg>" : "" %></p>',
+      '<%- js ? "<script src=" + js + "></script>" : "" %><p><%- a ? "<textarea>" : "</textarea>" %></p>'
+    ]) {
+      expect(juice(html)).toBe(html);
+    }
+    expect(juice('<style>svg { color: red }</style><p><%- a ? "<svg></svg>" : "" %></p>'))
+      .toBe('<p><%- a ? "<svg></svg>" : "" %></p>');
+  });
+
+  it('keeps code blocks in a value without quotes', function() {
+    expect(juice('<a href={{url}} class={{#if a}}b{{/if}} id=<%= a > b ? "c" : "d" %>>x</a>'))
+      .toBe('<a href="{{url}}" class="{{#if a}}b{{/if}}" id=\'<%= a > b ? "c" : "d" %>\'>x</a>');
   });
 });
 
