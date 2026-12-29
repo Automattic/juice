@@ -1604,6 +1604,24 @@ describe('pseudo-element content and style element performance', function() {
   });
 });
 
+describe('declaration value performance', function() {
+  const html = '<table><tr><td>x</td></tr></table>';
+
+  it('reads a long run of spaces in a value in linear time', function() {
+    const spaces = ' '.repeat(100000);
+    const start = Date.now();
+    expect(juice.inlineContent(html, `td { color: a${spaces}b !important; }`)).toContain('b;">x</td>');
+    expect(juice.inlineContent(html, `td { width: a${spaces}b; background-color: c${spaces}d; }`, { preserveImportant: true })).toContain('d">x</td>');
+    expect(juice.inlineContent(html, `td { counter-reset: a${spaces}1; } td::before { content: counter(a); }`, { inlinePseudoElements: true })).toContain('<span>1</span>');
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('takes !important off a value, with the spaces in front of it', function() {
+    const css = 'td { color: red   !important; margin: 0!important; padding: 1px\n\t !important; }';
+    expect(juice.inlineContent(html, css)).toContain('<td style="color: red; margin: 0; padding: 1px;">');
+  });
+});
+
 describe('rule matching cost', function() {
   const rules = (n, rule) => '<style>' + Array.from({ length: n }, (_, i) => rule(i)).join('') + '</style>';
 
