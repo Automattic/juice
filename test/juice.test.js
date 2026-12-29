@@ -1635,6 +1635,23 @@ describe('rule matching cost', function() {
       .toThrow('CSS rules match elements more than 1000000 times');
   });
 
+  it('throws when rules apply declarations to elements too many times', function() {
+    const declarations = Array.from({ length: 1100 }, (_, i) => `margin:${i}px`).join(';');
+    expect(() => juice(`<style>p{${declarations}}</style>` + '<p>x</p>'.repeat(1000)))
+      .toThrow('CSS rules apply declarations to elements more than 1000000 times');
+  });
+
+  it('throws when the inlined styles are too long', function() {
+    const html = `<style>p{--a:url(${'a'.repeat(60000)});background:var(--a)}</style>` + '<p>x</p>'.repeat(1200);
+    expect(() => juice(html)).toThrow('Inlined styles are longer than 67108864 characters');
+  });
+
+  it('throws when the inlined text of pseudo elements is too long', function() {
+    const html = `<style>p::before{content:"${'a'.repeat(60000)}"}</style>` + '<p>x</p>'.repeat(1200);
+    expect(() => juice(html, { inlinePseudoElements: true }))
+      .toThrow('Inlined styles are longer than 67108864 characters');
+  });
+
   it('throws before matching when rules would be tested against elements too many times', function() {
     const start = Date.now();
     expect(() => juice(rules(7000, (i) => `.c${i}{margin:0}`) + '<p>x</p>'.repeat(7000)))
