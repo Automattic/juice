@@ -125,6 +125,13 @@ it('property comparison based on selector specificity', function() {
   expect(a.compare(b)).toBe(b);
 });
 
+it('does not set a background attribute from a CSS keyword', function() {
+  for (const value of ['none', 'NONE', 'inherit', 'initial', 'unset', 'revert', 'none !important']) {
+    expect(juice.inlineContent('<td></td>', `td { background-image: ${value}; }`, { preserveImportant: true }))
+      .not.toContain(' background=');
+  }
+});
+
 it('property toString', function() {
   const a = new Property('color', 'white', new Selector('#woot'));
 
