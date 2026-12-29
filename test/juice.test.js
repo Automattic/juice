@@ -1080,6 +1080,17 @@ describe('replaceVariables', function() {
     expect(() => replaceVariables({ styleProps }, 'var(--v10000)')).not.toThrow();
   });
 
+  it('does not substitute var() inside quoted strings', function() {
+    expect(replaceVariables(el, '"var(--color)"')).toBe('"var(--color)"');
+    expect(replaceVariables(el, "'var(--color)'")).toBe("'var(--color)'");
+    expect(replaceVariables(el, 'url("var(--color).png")')).toBe('url("var(--color).png")');
+    // parentheses and commas inside a quoted fallback are literal text
+    expect(replaceVariables(el, 'var(--missing, "a)b,c")')).toBe('"a)b,c"');
+    expect(replaceVariables(el, 'var(--missing, "a\\"b") var(--color)')).toBe('"a\\"b" red');
+    expect(juice('<style>:root{--x:red} .a{font-family:"var(--x)";color:var(--x)}</style><div class="a">hi</div>'))
+      .toBe('<div class="a" style="font-family: \'var(--x)\'; color: red;">hi</div>');
+  });
+
   it('does not expand $ replacement patterns in values', function() {
     const dollar = { styleProps: { '--a': { value: '$&-$`' } } };
     expect(replaceVariables(dollar, 'x var(--a)')).toBe('x $&-$`');
