@@ -125,6 +125,31 @@ it('property comparison based on selector specificity', function() {
   expect(a.compare(b)).toBe(b);
 });
 
+describe('background attribute', function() {
+  const inline = (value) => juice.inlineContent('<td></td>', `td { background-image: ${value}; }`, { preserveImportant: true });
+
+  it('is the URL of a background-image that is a single image', function() {
+    for (const value of ['url(a.png)', 'url("a.png")', 'url(\'a.png\')', 'URL(a.png)', 'url( "a.png" )', 'url(a.png) !important']) {
+      expect(inline(value)).toContain(' background="a.png"');
+    }
+    expect(inline('url("it\'s (1).png")')).toContain(' background="it\'s (1).png"');
+  });
+
+  it('is not set from any other value', function() {
+    for (const value of [
+      'none', 'NONE', 'inherit', 'initial', 'unset', 'revert', 'revert-layer', 'none !important',
+      'none, none', 'url(a.png), url(b.png)', 'linear-gradient(red, blue)', 'conic-gradient(red, blue)',
+      'var(--image)', 'image-set("a.png" 1x)', 'url()', 'url("")', 'url(a\\ b.png)'
+    ]) {
+      expect(inline(value)).not.toContain(' background=');
+    }
+  });
+});
+
+it('does not set a bgcolor attribute from a gradient', function() {
+  expect(juice.inlineContent('<td></td>', 'td { background-color: linear-gradient(red, blue); }')).not.toContain(' bgcolor=');
+});
+
 it('property toString', function() {
   const a = new Property('color', 'white', new Selector('#woot'));
 
@@ -1648,4 +1673,45 @@ it('inlinePseudoElements creates no element for content:none or content:normal',
   const css = 'blockquote::before { content: ""; content: none; } blockquote::after { content: normal; }';
 
   expect(juice.inlineContent(html, css, { inlinePseudoElements: true })).toBe(html);
+});
+
+describe('width and height attributes', function() {
+  const inline = (tag, value, options) => juice.inlineContent(`<${tag}>`, `${tag} { width: ${value}; height: ${value}; }`, options);
+
+  it('are a plain number of pixels, without the unit', function() {
+    for (const tag of ['table', 'td', 'th', 'img']) {
+      expect(inline(tag, '100px')).toContain(' width="100" height="100"');
+      expect(inline(tag, '12.5px')).toContain(' width="12.5" height="12.5"');
+      expect(inline(tag, '0px')).toContain(' width="0" height="0"');
+      expect(inline(tag, '100px !important', { preserveImportant: true })).toContain(' width="100" height="100"');
+    }
+  });
+
+  it('are auto', function() {
+    expect(inline('img', 'auto')).toContain(' width="auto" height="auto"');
+  });
+
+  it('are a plain percentage on table elements only', function() {
+    expect(inline('table', '50%')).toContain(' width="50%" height="50%"');
+    expect(inline('td', '12.5%')).toContain(' width="12.5%" height="12.5%"');
+    expect(inline('img', '50%')).toBe('<img style="width: 50%; height: 50%;">');
+  });
+
+  it('are not set from any other value', function() {
+    for (const value of [
+      'calc(100% - 10px)', 'min(600px, 100%)', 'max(50px, 10%)', 'clamp(100px, 50%, 600px)', 'fit-content(100px)',
+      'var(--auto-width)', '-10px', '+10px', '.5px', '1e2px', '-50%', '+50%', '.5%', '100px 200px', '10em', '100'
+    ]) {
+      expect(inline('table', value)).toBe(`<table style="width: ${value}; height: ${value};"></table>`);
+    }
+  });
+
+  it('leave the style as it is', function() {
+    const css = 'table { width: calc(100% - 10px); height: max(50px, 10%); } td { width: min(600px, 100%); height: 20px; }';
+
+    expect(juice.inlineContent('<table><tr><td></td></tr></table>', css)).toBe(
+      '<table style="width: calc(100% - 10px); height: max(50px, 10%);">' +
+      '<tr><td style="width: min(600px, 100%); height: 20px;" height="20"></td></tr></table>'
+    );
+  });
 });
