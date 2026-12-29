@@ -229,6 +229,10 @@ Array of CSS properties that won't be inlined.
 
 ### Special markup
 
+#### media
+
+A `<style>` tag whose `media` attribute limits when it applies, such as `media="print"` or `media="(max-width: 480px)"`, is treated like a media query: its CSS isn't inlined, and the tag is kept unless `preserveMediaQueries` is `false`. `media="all"` and `media="screen"` are inlined as usual. The same goes for `<link rel="stylesheet">` tags when using `juiceResources` or `juiceFile`.
+
 #### data-embed
 
 Add `data-embed` to any `<style>` tag to prevent Juice from inlining its CSS and removing it. It works on `<link rel="stylesheet">` tags too, when using `juiceResources` or `juiceFile`: the stylesheet is embedded as a `<style>` tag and left as-is.

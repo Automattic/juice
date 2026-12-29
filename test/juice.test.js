@@ -1694,6 +1694,33 @@ describe('selectors with several descendant combinators', function() {
   });
 });
 
+describe('style tags with a media attribute', function() {
+  it.each([
+    'print',
+    '(prefers-color-scheme: dark)',
+    'only screen and (max-width: 480px)',
+  ])('does not inline media="%s"', function(media) {
+    const style = `<style media="${media}">p { color: red; }</style>`;
+
+    expect(juice(`${style}<p>a</p>`)).toBe(`${style}<p>a</p>`);
+    expect(juice(`${style}<p>a</p>`, { preserveMediaQueries: false })).toBe('<p>a</p>');
+    expect(juice(`${style}<p>a</p>`, { removeStyleTags: false })).toBe(`${style}<p>a</p>`);
+  });
+
+  it.each(['', 'all', 'screen', 'only screen', 'print, screen'])('inlines media="%s"', function(media) {
+    expect(juice(`<style media="${media}">p { color: red; }</style><p>a</p>`)).toBe('<p style="color: red;">a</p>');
+  });
+
+  it('keeps their rules when removing inlined selectors', function() {
+    const print = '<style media="print">p { color: red; }</style>';
+
+    expect(juice(`<style>p { color: blue; }</style>${print}<p>a</p>`, {
+      removeStyleTags: false,
+      removeInlinedSelectors: true,
+    })).toBe(`${print}<p style="color: blue;">a</p>`);
+  });
+});
+
 describe('width and height attributes', function() {
   const inline = (tag, value, options) => juice.inlineContent(`<${tag}>`, `${tag} { width: ${value}; height: ${value}; }`, options);
 
