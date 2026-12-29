@@ -766,11 +766,37 @@ it('skips empty <style> elements during removeInlinedSelectors', function() {
   expect(result).toContain('style="color: red;"');
 });
 
-it('inlinePseudoElements with content:none yields empty pseudo-element text', function() {
-  const html = '<div>x</div>';
-  const css = 'div::before { content: none; }';
-  const result = juice.inlineContent(html, css, { inlinePseudoElements: true });
-  expect(typeof result).toBe('string');
+describe('inlinePseudoElements creates no element', function() {
+  const inline = (css, options) => juice.inlineContent('<q>x</q>', css, { inlinePseudoElements: true, ...options });
+
+  it('for content:none or content:normal', function() {
+    const html = '<blockquote>x</blockquote>';
+    const css = 'blockquote::before { content: ""; content: none; } blockquote::after { content: normal; }';
+
+    expect(juice.inlineContent(html, css, { inlinePseudoElements: true })).toBe(html);
+    expect(inline('q::before { content: NONE; color: red; } q::after { content: Normal; }')).toBe('<q>x</q>');
+  });
+
+  it('for a keyword that every property takes', function() {
+    for (const value of ['initial', 'inherit', 'unset', 'revert', 'revert-layer']) {
+      expect(inline(`q::before { content: ${value}; }`)).toBe('<q>x</q>');
+    }
+  });
+
+  it('for a variable that is one of these, or that has no value', function() {
+    expect(inline('q { --a: none; } q::before { content: var(--a); }')).toBe('<q>x</q>');
+    expect(inline('q::before { content: var(--missing, normal); }')).toBe('<q>x</q>');
+    expect(inline('q::before { content: var(--missing); }')).toBe('<q>x</q>');
+  });
+
+  it('for a rule that wins over one with text', function() {
+    expect(inline('q::before { content: "a"; } q:not(.b)::before { content: none; }')).toBe('<q>x</q>');
+    expect(inline('q::before { content: none !important; } q:not(.b)::before { content: "a"; }')).toBe('<q>x</q>');
+  });
+
+  it('but still does for an empty string', function() {
+    expect(inline('q::before { content: ""; } q::after { content: none; content: \'\'; }')).toBe('<q><span></span>x<span></span></q>');
+  });
 });
 
 it('inlinePseudoElements escapes markup in content strings', function() {
@@ -794,7 +820,7 @@ it('inlinePseudoElements resolves variables with fallbacks in content', function
   expect(pseudoText('var(--missing, "c")')).toBe('<b><span>c</span>x</b>');
   expect(pseudoText('var(--missing, var(--a))')).toBe('<b><span>A</span>x</b>');
   expect(pseudoText('var(--b)')).toBe('<b><span>AB</span>x</b>');
-  expect(pseudoText('var(--missing)')).toBe('<b><span></span>x</b>');
+  expect(pseudoText('var(--missing)')).toBe('<b>x</b>');
 });
 
 it('inlinePseudoElements escapes markup in attr() values', function() {
