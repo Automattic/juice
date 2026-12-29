@@ -997,6 +997,55 @@ it('trims whitespace from custom property values in style attributes', function(
   expect(result).toContain('<a href="#" style="color: #ff0000;">Link</a>');
 });
 
+describe('CSS variables in preserved CSS', function() {
+  const media = '@media (max-width: 600px) { a { color: var(--brand); } }';
+  const styles = (html, options) => Array.from(
+    juice(html + '<a>x</a>', options).matchAll(/<style[^>]*>([^<]*)/g),
+    (match) => match[1].replace(/\s+/g, ' ').trim()
+  );
+
+  it('stay defined', function() {
+    expect(styles(`<style>:root { --brand: #c00; } ${media}</style>`)).toEqual([`:root { --brand: #c00; } ${media}`]);
+    expect(styles('<style>:root { --brand: #c00; } a:hover { color: var(--brand); }</style>'))
+      .toEqual([':root { --brand: #c00; } a:hover { color: var(--brand); }']);
+  });
+
+  it('stay defined in the order of the source', function() {
+    const css = ':root { --brand: #c00; } @media (prefers-color-scheme: dark) { :root { --brand: #fff; } } ' + media;
+
+    expect(styles(`<style>${css}</style>`)).toEqual([css]);
+  });
+
+  it('stay defined when another style tag uses them', function() {
+    expect(styles(`<style>:root { --brand: #c00; }</style><style>${media}</style>`))
+      .toEqual([':root { --brand: #c00; }', media]);
+    expect(styles('<style>:root { --brand: #c00; }</style><style media="print">a { color: var(--brand); }</style>'))
+      .toEqual([':root { --brand: #c00; }', 'a { color: var(--brand); }']);
+  });
+
+  it('stay defined when they are used by another variable', function() {
+    const css = `:root { --red: #c00; --brand: var(--red); } ${media}`;
+
+    expect(styles(`<style>${css}</style>`)).toEqual([css]);
+  });
+
+  it('stay defined in extraCss', function() {
+    expect(styles('', { extraCss: ':root { --brand: #c00; } ' + media })).toEqual([':root { --brand: #c00; } ' + media]);
+  });
+
+  it('are the only thing that is kept of an inlined rule', function() {
+    expect(styles(`<style>:root, a:hover { --brand: #c00; --other: 1px; margin: 0; } ${media}</style>`))
+      .toEqual([`:root { --brand: #c00; } a:hover { --brand: #c00; --other: 1px; margin: 0; } ${media}`]);
+  });
+
+  it('are removed when only inlined rules use them', function() {
+    const css = ':root { --brand: #c00; } a { color: var(--brand); }';
+
+    expect(styles(`<style>${css}</style>`)).toEqual([]);
+    expect(styles(`<style>${css} @media print { a { margin: 0; } }</style>`)).toEqual(['@media print { a { margin: 0; } }']);
+  });
+});
+
 describe('replaceVariables', function() {
   const el = {
     styleProps: { '--color': { value: 'red' }, '--gap': { value: '10px' } }
