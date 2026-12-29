@@ -125,6 +125,31 @@ it('property comparison based on selector specificity', function() {
   expect(a.compare(b)).toBe(b);
 });
 
+describe('background attribute', function() {
+  const inline = (value) => juice.inlineContent('<td></td>', `td { background-image: ${value}; }`, { preserveImportant: true });
+
+  it('is the URL of a background-image that is a single image', function() {
+    for (const value of ['url(a.png)', 'url("a.png")', 'url(\'a.png\')', 'URL(a.png)', 'url( "a.png" )', 'url(a.png) !important']) {
+      expect(inline(value)).toContain(' background="a.png"');
+    }
+    expect(inline('url("it\'s (1).png")')).toContain(' background="it\'s (1).png"');
+  });
+
+  it('is not set from any other value', function() {
+    for (const value of [
+      'none', 'NONE', 'inherit', 'initial', 'unset', 'revert', 'revert-layer', 'none !important',
+      'none, none', 'url(a.png), url(b.png)', 'linear-gradient(red, blue)', 'conic-gradient(red, blue)',
+      'var(--image)', 'image-set("a.png" 1x)', 'url()', 'url("")', 'url(a\\ b.png)'
+    ]) {
+      expect(inline(value)).not.toContain(' background=');
+    }
+  });
+});
+
+it('does not set a bgcolor attribute from a gradient', function() {
+  expect(juice.inlineContent('<td></td>', 'td { background-color: linear-gradient(red, blue); }')).not.toContain(' bgcolor=');
+});
+
 it('property toString', function() {
   const a = new Property('color', 'white', new Selector('#woot'));
 
