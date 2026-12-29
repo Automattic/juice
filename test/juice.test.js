@@ -1693,6 +1693,27 @@ describe('rule matching cost', function() {
   });
 });
 
+describe('deeply nested elements', function() {
+  const nested = (n) => '<div>'.repeat(n) + 'x' + '</div>'.repeat(n);
+  const tooDeep = 'HTML elements are nested more than 512 deep';
+
+  it('inlines elements that are nested 512 deep', function() {
+    expect(juice('<style>div{color:red}</style>' + nested(512))).toContain('<div style="color: red;">x</div>');
+  });
+
+  it('throws when elements are nested deeper', function() {
+    expect(() => juice(nested(513))).toThrow(tooDeep);
+    expect(() => juice(nested(513), { xmlMode: true })).toThrow(tooDeep);
+    expect(() => juice.juiceDocument(load(nested(513)))).toThrow(tooDeep);
+  });
+
+  it('stops parsing at the first element that is too deep', function() {
+    const start = Date.now();
+    expect(() => juice('<div>'.repeat(200000))).toThrow(tooDeep);
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+});
+
 describe('CSS counters with inlinePseudoElements', function() {
   const labels = (html) => [...html.matchAll(/<span[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
   const run = (css, html) => labels(juice(`<style>${css}</style>${html}`, { inlinePseudoElements: true }));
