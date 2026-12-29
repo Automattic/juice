@@ -1648,6 +1648,26 @@ describe('rule matching cost', function() {
     expect(Date.now() - start).toBeLessThan(1000);
   });
 
+  it('throws when selectors take too many steps to match', async function() {
+    // The limit itself takes too long to reach when coverage is collected.
+    vi.resetModules();
+    vi.doMock('../lib/select.js', async (importOriginal) => {
+      const select = await importOriginal();
+      return { ...select, createAdapter: () => select.createAdapter(100000) };
+    });
+    const { default: limited } = await import('../index.js');
+    vi.doUnmock('../lib/select.js');
+
+    const tooMany = 'CSS selectors take more than 100000 steps to match';
+    const nested = '<div>'.repeat(40) + '<i>x</i>' + '</div>'.repeat(40);
+    const siblings = '<p>x</p>'.repeat(60) + '<i>x</i>';
+    for (const selector of [`:is(p ${'div '.repeat(16)}i)`, `i:not(p ${'div '.repeat(16)}i)`]) {
+      expect(() => limited(`<style>${selector}{color:red}</style>` + nested)).toThrow(tooMany);
+    }
+    expect(() => limited(`<style>u ~ ${'p ~ '.repeat(8)}i{color:red}</style>` + siblings)).toThrow(tooMany);
+    expect(limited('<style>div i, p ~ i{color:red}</style>' + nested + siblings).match(/<i style="color: red;">/g)).toHaveLength(2);
+  });
+
   it('throws when rules match elements too many times', function() {
     expect(() => juice(rules(1100, () => 'p{margin:0}') + '<p>x</p>'.repeat(1000)))
       .toThrow('CSS rules match elements more than 1000000 times');
