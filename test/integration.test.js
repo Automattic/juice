@@ -58,6 +58,20 @@ it('juiceFile merges options.codeBlocks into juice.codeBlocks', async () => {
   }
 });
 
+it('juiceResources does not inline a stylesheet when its link limits the media', async () => {
+  const juiceResources = promisify(juice.juiceResources);
+  const inline = (media) => juiceResources(
+    `<link rel="stylesheet" href="Test.css" media="${media}"><strong>a</strong>`,
+    { webResources: { relativeTo: path.join(__dirname, 'html') } }
+  );
+
+  const limited = await inline('print');
+  expect(limited).toContain('<style media="print">');
+  expect(limited).toContain('<strong>a</strong>');
+
+  expect(await inline('screen')).toBe('<strong style="color: blue;">a</strong>');
+});
+
 it('juiceResources propagates errors from inlineExternal', () => new Promise((resolve, reject) => {
   const originalInlineExternal = juice.inlineExternal;
   juice.inlineExternal = (_html, _opts, cb) => cb(new Error('inline boom'));
