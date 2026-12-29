@@ -75,7 +75,10 @@ it('selector specificity calculator', function() {
   expect(spec('div:not(.a):not(.b)')).toEqual([0, 0, 2, 1]);
 
   expect(spec('div.a')).toEqual([0, 0, 1, 1]);
-  expect(spec('.a:first-child')).toEqual([0, 0, 1, 1]);
+  expect(spec('.a:first-child')).toEqual([0, 0, 2, 0]);
+  expect(spec('tr:nth-child(odd)')).toEqual([0, 0, 1, 1]);
+  expect(spec('p::before')).toEqual([0, 0, 0, 2]);
+  expect(spec('p:before')).toEqual([0, 0, 0, 2]);
   expect(spec('div:not(.c)')).toEqual([0, 0, 1, 1]);
 });
 
