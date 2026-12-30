@@ -1983,3 +1983,30 @@ describe('width and height attributes', function() {
     );
   });
 });
+
+describe('styles in an HTML comment', function() {
+  it('are inlined', function() {
+    expect(juice('<style type="text/css"><!--\n.a { color: red; }\n.b { color: blue; }\n--></style><p class="a">a</p><p class="b">b</p>'))
+      .toBe('<p class="a" style="color: red;">a</p><p class="b" style="color: blue;">b</p>');
+  });
+
+  it('are inlined together with other style tags', function() {
+    expect(juice('<style><!-- .a { color: red; } --></style><style>.a { margin: 0; }</style><p class="a">a</p>'))
+      .toBe('<p class="a" style="color: red; margin: 0;">a</p>');
+  });
+
+  it('are preserved', function() {
+    expect(juice('<style><!--\n@media (max-width: 600px) { .a { width: 100%; } }\n.a { color: red; }\n.a:hover { color: blue; }\n--></style><p class="a">a</p>'))
+      .toBe('<style>\n@media (max-width: 600px) {\n  .a {\n    width: 100%;\n  }\n}\n.a:hover {\n  color: blue;\n}\n</style><p class="a" style="color: red;">a</p>');
+  });
+
+  it('are removed from a kept style tag when they are inlined', function() {
+    expect(juice('<style><!--\n.a { color: red; }\n.c { color: blue; }\n--></style><p class="a">a</p>', { removeStyleTags: false, removeInlinedSelectors: true }))
+      .toBe('<style>.c {\n  color: blue;\n}</style><p class="a" style="color: red;">a</p>');
+  });
+
+  it('leave the comment signs in strings, comments and class names alone', function() {
+    expect(juice.inlineContent('<p class="a--"><b title="-->">b</b></p>', '/* " --> */ .a-->b { font-family: "<!--"; } [title="-->"] { color: red; }'))
+      .toBe('<p class="a--"><b title="-->" style="color: red; font-family: \'<!--\';">b</b></p>');
+  });
+});
