@@ -888,6 +888,22 @@ it('inlinePseudoElements falls back to decimal for roman counters outside 1-3999
   expect(render(500000000000, 'upper-roman')).toContain('<span>500000000000</span>x</div>');
 });
 
+it.each(['lower-alpha', 'lower-latin', 'upper-alpha', 'upper-latin'])(
+  'inlinePseudoElements falls back to decimal for non-positive %s counters',
+  (style) => {
+    const render = (reset) => juice.inlineContent(
+      '<div>x</div>',
+      `${reset} div::before { content: counter(n, ${style}); }`,
+      { inlinePseudoElements: true }
+    );
+
+    expect(render('')).toContain('<span>0</span>x</div>');
+    expect(render('div { counter-reset: n -3; }')).toContain('<span>-3</span>x</div>');
+    const first = style.startsWith('lower') ? 'a' : 'A';
+    expect(render('div { counter-reset: n 1; }')).toContain(`<span>${first}</span>x</div>`);
+  }
+);
+
 it('inlinePseudoElements supports lower-latin counter style', function() {
   const html = '<div>x</div>';
   const css = 'div { counter-reset: n 2; } div::before { content: counter(n, lower-latin); }';
