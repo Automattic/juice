@@ -804,6 +804,7 @@ describe('inlinePseudoElements creates no element', function() {
     expect(inline('q { --a: none; } q::before { content: var(--a); }')).toBe('<q>x</q>');
     expect(inline('q::before { content: var(--missing, normal); }')).toBe('<q>x</q>');
     expect(inline('q::before { content: var(--missing); }')).toBe('<q>x</q>');
+    expect(inline('q { --a: ; } q::before { content: var(--a); }')).toBe('<q>x</q>');
   });
 
   it('for a rule that wins over one with text', function() {
@@ -997,6 +998,34 @@ it('trims whitespace from custom property values in style attributes', function(
   expect(result).toContain('<a href="#" style="color: #ff0000;">Link</a>');
 });
 
+describe('blank CSS variables', function() {
+  it('are replaced with nothing', function() {
+    const css = '* { --blur: ; --sepia:; --gray: /*!*/ /*!*/; }'
+      + ' .blur { --blur: blur(8px); filter: var(--blur) var(--sepia) var(--gray); }'
+      + ' .gray { --gray: grayscale(1); filter: var(--blur) var(--sepia) var(--gray); }';
+
+    expect(juice(`<style>${css}</style><div class="blur"><p class="gray">x</p></div>`))
+      .toBe('<div class="blur" style="filter: blur(8px);"><p class="gray" style="filter: grayscale(1);">x</p></div>');
+    expect(juice('<p style="--a: ; color: var(--a) red">x</p>')).toBe('<p style="color: red;">x</p>');
+  });
+
+  it('can be a fallback', function() {
+    expect(juice('<style>p { --a: blur(8px); filter: var(--a,) var(--b,) var(--c, ); }</style><p>x</p>'))
+      .toBe('<p style="filter: blur(8px);">x</p>');
+  });
+
+  it('drop a declaration that has nothing else in its value', function() {
+    const css = 'td { --a: ; color: red; width: var(--a); text-align: var(--a); background-image: var(--a); }';
+    expect(juice(`<style>${css}</style><table><tr><td>x</td></tr></table>`))
+      .toBe('<table><tr><td style="color: red;">x</td></tr></table>');
+  });
+
+  it('are inlined when variables are not resolved', function() {
+    expect(juice('<style>p { --a: ; filter: var(--a) blur(8px); color: ; }</style><p>x</p>', { resolveCSSVariables: false }))
+      .toBe('<p style="--a: ; filter: var(--a) blur(8px);">x</p>');
+  });
+});
+
 describe('replaceVariables', function() {
   const el = {
     styleProps: { '--color': { value: 'red' }, '--gap': { value: '10px' } }
@@ -1006,6 +1035,13 @@ describe('replaceVariables', function() {
     expect(replaceVariables(el, 'var(--color)')).toBe('red');
     expect(replaceVariables(el, 'var(--missing, blue)')).toBe('blue');
     expect(replaceVariables(el, 'var(--gap , 20px)')).toBe('10px');
+  });
+
+  it('tells a blank value or fallback from a missing one', function() {
+    const blank = { styleProps: { '--a': { value: '' }, '--b': { value: 'var(--a)' } }, parent: el };
+    expect(replaceVariables(blank, 'var(--a, x)|var(--b, x)')).toBe('|');
+    expect(replaceVariables(blank, 'var(--missing,)|var(--missing, )')).toBe('|');
+    expect(replaceVariables(blank, 'var(--missing)')).toBe('var(--missing)');
   });
 
   it('preserves multi-argument and nested function calls', function() {
