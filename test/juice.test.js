@@ -997,6 +997,32 @@ it('trims whitespace from custom property values in style attributes', function(
   expect(result).toContain('<a href="#" style="color: #ff0000;">Link</a>');
 });
 
+it('resolves the var() references of a variable on the element that declares it', function() {
+  const html = '<div><p><a>x</a></p></div>';
+  const linkColor = (css, options) => load(juice.inlineContent(html, css, options))('a').attr('style');
+
+  expect(linkColor('div { --brand: blue; --link: var(--brand) } p { --brand: red } a { color: var(--link) }'))
+    .toBe('color: blue;');
+  // further down, where --brand has a value, it can't give --link one
+  expect(linkColor('div { --link: var(--brand) } p { --brand: red } a { color: var(--link, green) }'))
+    .toBe('color: green;');
+  expect(linkColor('div { --link: var(--brand, navy) } p { --brand: red } a { color: var(--link) }'))
+    .toBe('color: navy;');
+});
+
+it('gives the variables of a cycle no value', function() {
+  const color = (css) => load(juice.inlineContent('<p>x</p>', css))('p').attr('style');
+
+  expect(color('p { --a: var(--b, red); --b: var(--a); color: var(--a, blue) }')).toBe('color: blue;');
+  // a fallback that isn't needed makes no cycle
+  expect(color('p { --a: green; --b: var(--a, var(--b)); color: var(--b) }')).toBe('color: green;');
+});
+
+it('resolves a variable to the winning declaration with inlineDuplicateProperties', function() {
+  expect(juice.inlineContent('<p class="a b">x</p>', '.a { --c: red } .a.b { --c: blue } p { color: var(--c) }', { inlineDuplicateProperties: true }))
+    .toBe('<p class="a b" style="color: blue;">x</p>');
+});
+
 describe('replaceVariables', function() {
   const el = {
     styleProps: { '--color': { value: 'red' }, '--gap': { value: '10px' } }
