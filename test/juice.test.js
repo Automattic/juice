@@ -840,6 +840,18 @@ it('inlinePseudoElements resolves variables with fallbacks in content', function
   expect(pseudoText('var(--missing)')).toBe('<b>x</b>');
 });
 
+it('inlinePseudoElements keeps a preserved !important out of the content', function() {
+  const inline = (content, html = '<b>x</b>', preserveImportant = true) => juice.inlineContent(
+    html, 'b::before { content: ' + content + '; color: red !important; }', { inlinePseudoElements: true, preserveImportant });
+  const span = (text) => '<b><span style="color: red !important;">' + text + '</span>x</b>';
+  expect(inline('"a" !important')).toBe(span('a'));
+  expect(inline('"" !important')).toBe(span(''));
+  expect(inline('"a !important"')).toBe(span('a !important'));
+  expect(inline('"a" !important', '<b data-juice-important>x</b>', false)).toBe(span('a'));
+  expect(inline('none !important')).toBe('<b>x</b>');
+  expect(inline('url(a.png) !important')).toBe('<b><img style="color: red !important;" src="a.png">x</b>');
+});
+
 it('inlinePseudoElements escapes markup in attr() values', function() {
   const html = '<b title="<img src=x onerror=alert(1)>">x</b>';
   const css = 'b::after { content: attr(title); }';
